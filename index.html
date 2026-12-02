@@ -1,0 +1,49 @@
+<!doctype html>
+<!-- The Queen's Gambit: the Google Cast receiver (R-077). A Chromecast loads this page from GitHub Pages; the board
+     device, the Cast sender, sends its screen as JPEG pictures in pieces (global/tv_cast.gd, TvCast.pieces); this page
+     joins the pieces of each picture and shows it. Nothing else runs here: the game runs on the board. -->
+<html>
+<head>
+<meta charset="utf-8">
+<title>The Queen's Gambit</title>
+<script src="//www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  #board { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  #wait { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+          color: #fff; font: 48px Georgia, serif; }
+</style>
+</head>
+<body>
+<img id="board" alt="">
+<div id="wait">The Queen's Gambit</div>
+<script>
+  const NAMESPACE = 'urn:x-cast:com.queensgambit.board';
+  const board = document.getElementById('board');
+  const wait = document.getElementById('wait');
+  let shownId = 0;
+  const parts = {};
+
+  // One piece of a picture; a picture shows when all its pieces are in, unless a newer one already showed.
+  function take(piece) {
+    if (piece.t !== 'img' || piece.id <= shownId) return;
+    const got = parts[piece.id] || (parts[piece.id] = []);
+    got[piece.part] = piece.data;
+    if (got.filter((d) => d !== undefined).length < piece.of) return;
+    board.src = 'data:image/jpeg;base64,' + got.join('');
+    shownId = piece.id;
+    wait.style.display = 'none';
+    for (const id of Object.keys(parts)) if (Number(id) <= shownId) delete parts[id];
+  }
+
+  const context = cast.framework.CastReceiverContext.getInstance();
+  context.addCustomMessageListener(NAMESPACE, (event) => {
+    take(typeof event.data === 'string' ? JSON.parse(event.data) : event.data);
+  });
+  const options = new cast.framework.CastReceiverOptions();
+  options.disableIdleTimeout = true;
+  options.customNamespaces = { [NAMESPACE]: cast.framework.system.MessageType.JSON };
+  context.start(options);
+</script>
+</body>
+</html>
